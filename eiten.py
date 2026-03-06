@@ -1,6 +1,9 @@
+import os
 import math
 import numpy as np
 import matplotlib.pyplot as plt
+import sys
+import pandas as pd
 
 # Load our modules
 from data_loader import DataEngine
@@ -11,7 +14,7 @@ from strategy_manager import StrategyManager
 
 class Eiten:
     def __init__(self, args):
-        plt.style.use('seaborn-white')
+        plt.style.use('seaborn-v0_8-white')
         plt.rc('grid', linestyle="dotted", color='#a0a0a0')
         plt.rcParams['axes.edgecolor'] = "#04383F"
         plt.rcParams['figure.figsize'] = (12, 6)
@@ -43,41 +46,85 @@ class Eiten:
         return ((new - old) * 100) / old
 
     def create_returns(self, historical_price_info):
-        """
-        Create log return matrix, percentage return matrix, and mean return 
-        vector
-        """
-
-        returns_matrix = []
-        returns_matrix_percentages = []
-        predicted_return_vectors = []
-        for i in range(0, len(historical_price_info)):
-            close_prices = list(historical_price_info[i]["Close"])
-            log_returns = [math.log(close_prices[i] / close_prices[i - 1])
-                           for i in range(1, len(close_prices))]
-            percentage_returns = [self.calculate_percentage_change(
-                close_prices[i - 1], close_prices[i]) for i in range(1, len(close_prices))]
-
-            total_data = len(close_prices)
-
-            # Expected returns in future. We can either use historical returns as future returns on try to simulate future returns and take the mean. For simulation, you can modify the functions in simulator to use here.
-            future_expected_returns = np.mean([(self.calculate_percentage_change(close_prices[i - 1], close_prices[i])) / (
-                total_data - i) for i in range(1, len(close_prices))])  # More focus on recent returns
-
-            # Add to matrices
-            returns_matrix.append(log_returns)
-            returns_matrix_percentages.append(percentage_returns)
-
-            # Add returns to vector
-            # Assuming that future returns are similar to past returns
-            predicted_return_vectors.append(future_expected_returns)
-
-        # Convert to numpy arrays for one liner calculations
-        predicted_return_vectors = np.array(predicted_return_vectors)
-        returns_matrix = np.array(returns_matrix)
-        returns_matrix_percentages = np.array(returns_matrix_percentages)
-
-        return predicted_return_vectors, returns_matrix, returns_matrix_percentages
+    	returns_matrix = []
+    	returns_matrix_percentages = []
+    	predicted_return_vectors = []
+    	
+    	for i in range(0, len(historical_price_info)):
+    		# Get the DataFrame for this symbol
+    		df = historical_price_info[i]
+    		
+    		# Check if it's a DataFrame and has the Close column
+    		if not isinstance(df, pd.DataFrame):
+    			print(f"Warning: historical_price_info[{i}] is not a DataFrame: {type(df)}")
+    			continue
+    		
+    		# Handle MultiIndex columns (like from yfinance)
+    		if isinstance(df.columns, pd.MultiIndex):
+    			# Get the Close column values (first ticker's Close)
+    			close_series = df.loc[:, ('Close', slice(None))].iloc[:, 0]
+    			close_prices = close_series.values.tolist()
+    		else:
+    			# Simple DataFrame
+    			if 'Close' not in df.columns:
+    				print(f"Warning: 'Close' column not found in DataFrame. Columns: {df.columns.tolist()}")
+    				continue
+    			close_prices = df['Close'].values.tolist()
+    		
+    		# Ensure close_prices is a flat list of numbers
+    		# If it's still nested, flatten it
+    		if close_prices and isinstance(close_prices[0], list):
+    			close_prices = [item[0] if isinstance(item, list) else item for item in close_prices]
+ 
+    		# Need at least 2 prices to calculate returns
+    		if len(close_prices) < 2:
+    			print(f"Warning: Not enough close prices for symbol at index {i}: {len(close_prices)}")
+    			continue
+    		
+    		# Calculate returns
+    		log_returns = []
+    		percentage_returns = []
+    		
+    		for j in range(1, len(close_prices)):
+    			try:
+    				# Ensure we're working with numbers
+    				prev_price = float(close_prices[j-1])
+    				curr_price = float(close_prices[j])
+    				log_return = math.log(curr_price / prev_price)
+    				log_returns.append(log_return)
+    				pct_return = self.calculate_percentage_change(prev_price, curr_price)
+    				percentage_returns.append(pct_return)
+    			except Exception as e:
+    				print(f"Error calculating return at index {j}: {e}")
+    				print(f"  prev_price: {close_prices[j-1]} ({type(close_prices[j-1])})")
+    				print(f"  curr_price: {close_prices[j]} ({type(close_prices[j])})")
+    				continue
+    				
+    		total_data = len(close_prices)
+    		
+    		# Expected returns in future
+    		try:
+    			future_expected_returns = np.mean([(self.calculate_percentage_change(close_prices[j - 1], close_prices[j])) / 
+                                              (total_data - j) for j in range(1, len(close_prices))])
+    		except Exception as e:
+    			print(f"Error calculating future expected returns: {e}")
+    			future_expected_returns = 0
+    		
+    		# Add to matrices
+    		returns_matrix.append(log_returns)
+    		returns_matrix_percentages.append(percentage_returns)
+    		predicted_return_vectors.append(future_expected_returns)
+    	
+    	# Convert to numpy arrays for one liner calculations
+    	if len(returns_matrix) == 0:
+    		print("Warning: No returns data generated!")
+    		return np.array([]), np.array([]), np.array([])
+    	
+    	predicted_return_vectors = np.array(predicted_return_vectors)
+    	returns_matrix = np.array(returns_matrix)
+    	returns_matrix_percentages = np.array(returns_matrix_percentages)
+    	
+    	return predicted_return_vectors, returns_matrix, returns_matrix_percentages
 
     def load_data(self):
         """
@@ -106,16 +153,122 @@ class Eiten:
         """
         historical_price_info, future_prices, symbol_names, predicted_return_vectors, returns_matrix, returns_matrix_percentages = self.load_data()
         historical_price_market, future_prices_market = self.dataEngine.get_market_index_price()
+        
+        # DETAILED DIAGNOSTICS - Find exact root cause
+        print("\n" + "="*50)
+        print("DATA LOADING DIAGNOSTICS")
+        print("="*50)
+        print(f"Number of symbols: {len(symbol_names)}")
+        print(f"Symbols: {symbol_names}")
+        print(f"Returns matrix shape: {returns_matrix.shape}")
+        print(f"Returns matrix type: {type(returns_matrix)}")
+        
+        # Check each symbol's data
+        print("\n--- Individual Symbol Data ---")
+        for i, symbol in enumerate(symbol_names):
+        	hist_data = self.data_dictionary[symbol]["historical_prices"]
+        	future_data = self.data_dictionary[symbol]["future_prices"]
+        	print(f"\n{symbol}:")
+        	print(f"  Historical data type: {type(hist_data)}")
+        	if hasattr(hist_data, 'shape'):
+        		print(f"  Historical data shape: {hist_data.shape}")
+        	elif isinstance(hist_data, list):
+        		print(f"  Historical data length: {len(hist_data)}")
+        	else:
+        		print(f"  Historical data: {hist_data}")
+        	print(f"  Future data type: {type(future_data)}")
+        	if hasattr(future_data, 'shape'):
+        		print(f"  Future data shape: {future_data.shape}")
+        	elif isinstance(future_data, list):
+        		print(f"  Future data length: {len(future_data)}")
+        
+        # Check the create_returns function output
+        print("\n--- Returns Matrix Details ---")
+        print(f"Returns matrix shape: {returns_matrix.shape}")
+        if returns_matrix.shape[1] == 0:
+        	print("❌ CRITICAL: No time periods in returns matrix!")
+        	
+        	# Try to recreate returns manually to see where it fails
+        	print("\n--- Manual Returns Calculation Test ---")
+        	for i, symbol in enumerate(symbol_names):
+        		hist_data = self.data_dictionary[symbol]["historical_prices"]
+        		if isinstance(hist_data, pd.DataFrame):
+        			if 'Close' in hist_data.columns:
+        				close_prices = hist_data['Close'].values
+        				print(f"{symbol}: Close prices length = {len(close_prices)}")
+        				if len(close_prices) > 1:
+        					try:
+        						returns = [self.calculate_percentage_change(close_prices[i-1], close_prices[i]) 
+        						for i in range(1, len(close_prices))]
+        						print(f"  Successfully calculated {len(returns)} returns")
+        					except Exception as e:
+        						print(f"  Error calculating returns: {e}")
+        				else:
+        					print(f"  Not enough close prices (need at least 2)")
+        			else:
+        				print(f"  No 'Close' column found. Columns: {hist_data.columns.tolist()}")
+        		else:
+        			print(f"  Historical data is not a DataFrame: {type(hist_data)}")
+        			
+        print("="*50 + "\n")
+        
+        # Check if returns_matrix has data
+        if returns_matrix.shape[1] == 0:
+        	print("\n❌ ERROR: Returns matrix has no time periods data!")
+        	print("\nEXACT ROOT CAUSE:")
+        	print("The create_returns() function failed to generate any returns because:")
+        	
+        	# Determine the exact cause
+        	if len(symbol_names) == 0:
+        		print("  - No symbols were successfully loaded from data_loader")
+        	else:
+        		# Check if historical_price_info is empty
+        		if len(historical_price_info) == 0:
+        			print("  - historical_price_info is empty")
+        		else:
+        			# Check first symbol's data
+        			first_symbol = symbol_names[0]
+        			first_data = self.data_dictionary[first_symbol]["historical_prices"]
+        			if isinstance(first_data, pd.DataFrame):
+        				if first_data.empty:
+        					print(f"  - DataFrame for {first_symbol} is empty")
+        				elif 'Close' not in first_data.columns:
+        					print(f"  - 'Close' column missing in {first_symbol} data. Columns: {first_data.columns.tolist()}")
+        				elif len(first_data) < 2:
+        					print(f"  - Insufficient data points for {first_symbol}: only {len(first_data)} row(s)")
+        				else:
+        					print(f"  - Unknown issue with {first_symbol}. Data head:\n{first_data.head()}")
+        			else:
+        				print(f"  - Historical data for {first_symbol} is not a DataFrame: {type(first_data)}")
+        	
+        	print("\nDebug the data_loader.get_data() function to see why it's returning empty/invalid data.")
+        	sys.exit(1)
+        	
 
         # Calculate covariance matrix
         covariance_matrix = np.cov(returns_matrix)
-
+        
         # Use random matrix theory to filter out the noisy eigen values
         if self.args.apply_noise_filtering:
-            print(
-                "\n** Applying random matrix theory to filter out noise in the covariance matrix...\n")
-            covariance_matrix = self.strategyManager.random_matrix_theory_based_cov(
-                returns_matrix)
+        	print("\n** Applying random matrix theory to filter out noise in the covariance matrix...\n")
+        	
+        	# Check if returns_matrix has enough data and is valid
+        	if np.any(np.isnan(returns_matrix)) or np.any(np.isinf(returns_matrix)):
+        		print("Warning: NaN or Inf values detected in returns matrix. Cleaning...")
+        		returns_matrix = np.nan_to_num(returns_matrix, nan=0.0, posinf=0.0, neginf=0.0)
+        	
+        	# Check if we have enough data points
+        	if returns_matrix.shape[1] < returns_matrix.shape[0]:
+        		print(f"Warning: More assets ({returns_matrix.shape[0]}) than time periods ({returns_matrix.shape[1]}). RMT may not work well.")
+        	
+        	# Only proceed if we have data
+        	if returns_matrix.shape[1] > 0:
+        		try:
+        			covariance_matrix = self.strategyManager.random_matrix_theory_based_cov(returns_matrix)
+        		except Exception as e:
+        			print(f"RMT filtering failed: {e}. Using original covariance matrix.")
+        	else:
+        		print("Warning: No time periods data available. Skipping RMT filtering.")
 
         # Get weights for the portfolio
         eigen_portfolio_weights_dictionary = self.strategyManager.calculate_eigen_portfolio(
@@ -242,14 +395,16 @@ class Eiten:
         plt.grid()
         plt.legend(fontsize=14)
         plt.tight_layout()
+        
+        # Show the plot
         plt.show()
         
-        """if self.args.save_plot:
-            plt.savefig(filename)
-        else:
-            plt.tight_layout()
-            plt.show()""" # Plots were not being generated properly. Need to fix this.
-
+        # Optionally save it too      
+        # Create output directory if it doesn't exist
+        os.makedirs(os.path.dirname(filename), exist_ok=True)
+        plt.savefig(filename, dpi=300, bbox_inches='tight')
+        print(f"Plot saved to {filename}")
+        	
     def print_and_plot_portfolio_weights(self, weights_dictionary: dict, strategy, plot_num: int) -> None:
         print("\n-------- Weights for %s --------" % strategy)
         symbols = list(sorted(weights_dictionary.keys()))

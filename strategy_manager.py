@@ -1,6 +1,6 @@
-# Basic libraries
 import os
 import warnings
+import numpy as np
 from strategies.genetic_algo_strategy import GeneticAlgoStrategy
 from strategies.maximum_sharpe_ratio_strategy import MaximumSharpeRatioStrategy
 from strategies.eigen_portfolio_strategy import EigenPortfolioStrategy
@@ -56,5 +56,10 @@ class StrategyManager:
 		"""
 		Covariance matrix filtering using random matrix theory
 		"""
-		filtered_covariance_matrix = self.strategyHelperFunctions.random_matrix_theory_based_cov(returns_matrix)
-		return filtered_covariance_matrix
+		try:
+			filtered_covariance_matrix = self.strategyHelperFunctions.random_matrix_theory_based_cov(returns_matrix)
+			return filtered_covariance_matrix
+		except Exception as e:
+			print(f"Warning: Random matrix theory filtering failed: {e}")
+			print("Returning original covariance matrix instead.")
+			return np.cov(returns_matrix)
