@@ -51,5 +51,11 @@
         "type": "str",
         "default": "stocks/stocks.txt",
         "help": "Stocks file that contains the list of stocks you want to build your portfolio with."
+    },
+    {
+        "comm": "--data_source",
+        "type": "str",
+        "default": "yahoo_finance",
+        "help": "Market data source: yahoo_finance (default) or tradytics (requires TRADYTICS_API_KEY)."
     }
 ]

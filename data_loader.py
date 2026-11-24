@@ -1,5 +1,9 @@
 # Basic libraries
 import os
+import json
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta
 import collections
 import pandas as pd
 import yfinance as yf
@@ -63,18 +67,56 @@ class DataEngine:
 
         # Get stock price
         try:
-            # Stock price
-            stock_prices = yf.download(
-                tickers=symbol,
-                period=period,
-                interval=interval,
-                auto_adjust=False,
-                progress=False)
-            stock_prices = stock_prices.reset_index()
-            try:
-                stock_prices = stock_prices.drop(columns=["Adj Close"])
-            except Exception as e:
-                print("Exception", e)
+            data_source = getattr(self.args, "data_source", "yahoo_finance")
+            if data_source == "tradytics":
+                api_key = os.environ.get("TRADYTICS_API_KEY")
+                if not api_key:
+                    raise ValueError(
+                        "Set TRADYTICS_API_KEY to use --data_source tradytics "
+                        "(free key at https://tradytics.com/developer/keys)"
+                    )
+                tf_map = {1: ("1m", 7), 5: ("5m", 30), 10: ("5m", 30), 15: ("15m", 30), 30: ("30m", 30), 60: ("1h", 30), 3600: ("1d", 1825)}
+                timeframe, lookback_days = tf_map.get(self.args.data_granularity_minutes, ("1d", 365))
+                start_date = (datetime.utcnow() - timedelta(days=lookback_days)).strftime("%Y-%m-%d")
+                query = urllib.parse.urlencode({
+                    "symbol": symbol.upper(),
+                    "timeframe": timeframe,
+                    "from": start_date,
+                    "limit": 5000,
+                    "apiKey": api_key,
+                })
+                req = urllib.request.Request(
+                    f"https://tradytics.com/api/public/v1/stocks/bars?{query}",
+                    headers={"Accept": "application/json", "User-Agent": "tradytics-eiten"},
+                )
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    rows = json.loads(resp.read().decode("utf-8")).get("data") or []
+                if not rows:
+                    return [], [], True
+                stock_prices = pd.DataFrame([
+                    {
+                        "Date": r.get("time"),
+                        "Open": float(r.get("open", 0)),
+                        "High": float(r.get("high", 0)),
+                        "Low": float(r.get("low", 0)),
+                        "Close": float(r.get("close", 0)),
+                        "Volume": float(r.get("volume") or 0),
+                    }
+                    for r in rows
+                ])
+            else:
+                # Stock price from Yahoo Finance
+                stock_prices = yf.download(
+                    tickers=symbol,
+                    period=period,
+                    interval=interval,
+                    auto_adjust=False,
+                    progress=False)
+                stock_prices = stock_prices.reset_index()
+                try:
+                    stock_prices = stock_prices.drop(columns=["Adj Close"])
+                except Exception as e:
+                    print("Exception", e)
 
             data_length = stock_prices.shape[0]
             self.stock_data_length.append(data_length)
