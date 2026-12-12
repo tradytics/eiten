@@ -1,10 +1,8 @@
-FROM debian:buster-slim
-
-ADD . /app
+FROM python:3.11-slim
 WORKDIR /app
-RUN apt-get -y update \
- && apt-get -y install python3 python3-pip \
- && python3 -m pip install -r requirements.txt \
- && mkdir /app/output
+COPY requirements.txt .
+RUN python -m pip install --no-cache-dir -r requirements.txt
+COPY . .
+ENV MPLBACKEND=Agg
 VOLUME ["/app/output"]
-CMD ["python3", "portfolio_manager.py", "--save_plot", "true"]
+CMD ["python", "portfolio_manager.py"]

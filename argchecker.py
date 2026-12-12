@@ -20,6 +20,12 @@ class ArgChecker:
         assert not(args.history_to_use != "all" and int(args.history_to_use) <
                    args.future_bars), "It is a good idea to use more history and less future bars. Please change these two values and try again.\nExiting now..."
 
+        if args.data_source == "tradytics":
+            print("Tradytics no longer supplies stock bars. Using Yahoo Finance instead.")
+            args.data_source = "yahoo_finance"
+        if args.data_source != "yahoo_finance":
+            raise ValueError("Use --data_source yahoo_finance.")
+
         args.market_index = str(args.market_index).upper()
         if args.history_to_use != "all":
             args.history_to_use = int(args.history_to_use)

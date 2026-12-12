@@ -8,7 +8,7 @@
         "comm": "--data_granularity_minutes",
         "type": "int",
         "default": "15",
-        "help": "Minute level data granularity that you want to use. Default is 60 minute bars."
+        "help": "Minute level data granularity that you want to use. Default is 15 minute bars."
     },
     {
         "comm": "--is_test",
@@ -56,6 +56,6 @@
         "comm": "--data_source",
         "type": "str",
         "default": "yahoo_finance",
-        "help": "Market data source: yahoo_finance (default) or tradytics (requires TRADYTICS_API_KEY)."
+        "help": "Stock prices from yahoo_finance (default)."
     }
 ]

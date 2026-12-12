@@ -3,14 +3,13 @@
 </p>
 
 # Eiten - Algorithmic Investing Strategies for Everyone
-Eiten is an open source toolkit by [Tradytics](https://www.tradytics.com/) that implements various statistical and algorithmic investing strategies such as **Eigen Portfolios**, **Minimum Variance Portfolios**, **Maximum Sharpe Ratio Portfolios**, and **Genetic Algorithms** based Portfolios. It allows you to build your own portfolios with your own set of stocks that can beat the market. The rigorous testing framework included in Eiten enables you to have confidence in your portfolios.
+Eiten is an open source toolkit by [Tradytics](https://tradytics.com/) that implements various statistical and algorithmic investing strategies such as **Eigen Portfolios**, **Minimum Variance Portfolios**, **Maximum Sharpe Ratio Portfolios**, and **Genetic Algorithms** based Portfolios. It allows you to build your own portfolios with your own set of stocks that can beat the market. The rigorous testing framework included in Eiten enables you to have confidence in your portfolios.
 
-If you are looking to discuss these tools in depth and talk about more tools that we are working on, please feel free to join our [Discord](https://discord.gg/QuvE2Z8) channel where we have a bunch of more tools too.
+Discuss portfolio research in the [Tradytics Discord](https://discord.gg/QuvE2Z8).
 
-> [!NOTE]
-> **Live Market Data API and MCP Server from Tradytics:** Connect Claude, ChatGPT, Cursor, or your Python and JavaScript scripts to options flow, dark pool prints, dealer gamma, stock perpetuals, prediction market odds, and company research. You can also run Eiten directly on Tradytics split-adjusted OHLCV bars via `--data_source tradytics` (`export TRADYTICS_API_KEY="tdy_..."`).
-> - **Hosted MCP:** [`https://tradytics.com/mcp`](https://tradytics.com/docs/mcp) (Streamable HTTP + OAuth) | **Agent skill:** `npx skills add tradytics/skills`
-> - **REST API & SDKs:** `pip install tradytics` | `npm install tradytics` | [Docs](https://tradytics.com/docs) | [Starter repo](https://github.com/tradytics/options-flow-mcp-starter)
+> Stock prices come from Yahoo Finance. Previous commands with `--data_source tradytics` now use Yahoo Finance and print a notice. Remove that flag to use the default.
+>
+> Check the dealer positioning of a portfolio holding with the [Tradytics API](https://tradytics.com/docs/options-positioning?utm_source=github&utm_medium=readme&utm_campaign=eiten). See the [Python examples](https://github.com/tradytics/options-flow-mcp-starter) or [connect an AI assistant](https://tradytics.com/docs/mcp).
 
 ### Files Description
 | Path | Description
@@ -27,17 +26,16 @@ If you are looking to discuss these tools in depth and talk about more tools tha
 
 ## Required Packages 
 You will need to install the following package to train and test the models.
-- [Scikit-learn](https://scikit-learn.org/)
 - [Numpy](https://numpy.org/)
 - [Tqdm](https://github.com/tqdm/tqdm)
 - [Yfinance](https://github.com/ranaroussi/yfinance)
 - [Pandas](https://pandas.pydata.org/)
-- [Scipy](https://www.scipy.org/install.html)
+- [Scipy](https://scipy.org/install/)
 
-You can install all packages using the following command. Please note that the script was written using python3.
+Use Python 3.11 in a virtual environment.
 
 ```
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 ## Build your portfolios
@@ -50,9 +48,9 @@ python portfolio_manager.py --is_test 1 --future_bars 90 --data_granularity_minu
 This command will use last 5 years of daily data excluding the last 90 days and build several portfolios for you. Based on those portfolios, it will then test them on the out of sample data of 90 days and show you the performance of each portfolio. Finally, it will also compare the performance with your choice of market index which is **QQQ** here. Let's dive into each of the parameters in detail.
 - **is_test**: The value determined if the program is going to keep some separate data for future testing. When this is enabled, the value of **future_bars** should be larger than 5.
 - **future_bars**: These are the bars that the tool will exclude during portfolio building and will forward test the portfolios on the excluded set. This is also called out of sample data.
-- **data_granularity_minutes**: How much granular data do you want to use to build your portfolios. For long term portfolios, you should use daily data but for short term, you can use hourly or minute level data. The possible values here are **3600, 60, 30, 15, 5, 1.** 3600 means daily.
+- **data_granularity_minutes**: How much granular data do you want to use to build your portfolios. For long term portfolios, you should use daily data but for short term, you can use hourly or minute level data. The possible values here are **3600, 60, 30, 15, 10, 5, 1.** 3600 means daily.
 - **history_to_use**: Whether to use a specific number of historical bars or use everything that we receive from yahoo finance. For minute level data, we only receive up to one month of historical data. For daily, we receive 5 years worth of historical data. If you want to use all available data, the value should be **all** but if you want to use smaller history, you can set it to an integer value e.g **100** which will only use the last 100 bars to build the portfolios.
-- **apply_noise_filtering**: This uses [random matrix theory](http://faculty.baruch.cuny.edu/jgatheral/randommatrixcovariance2008.pdf) to filter out the covariance matrix from randomness thus yielding better portfolios. A value of 1 will enable it and 0 will disable it.
+- **apply_noise_filtering**: This uses [random matrix theory](https://srome.github.io/Eigenvesting-III-Random-Matrix-Filtering-In-Finance/) to filter out the covariance matrix from randomness thus yielding better portfolios. A value of 1 will enable it and 0 will disable it.
 - **market_index**: Which index do you want to use to compare your portfolios. This should mostly be **SPY** but since we analyzed tech stocks, we used **QQQ**.
 - **only_long**: Whether to use long only portfolio or enable short selling as well. Long only portfolios have shown to have better performance using algorithmic techniques.
 - **eigen_portfolio_number**: Which eigen portfolio to use. Any value between 1-5 should work. The first eigen portfolio (1) represents the market portfolio and should act just like the underlying index such as SPY or QQQ. The second one is orthogonal and uncorrelated to the market and poses the greatest risk and reward. The following ones have reduced risk and reward. Read more on [eigen-portfolios](https://srome.github.io/Eigenvesting-I-Linear-Algebra-Can-Help-You-Choose-Your-Stock-Portfolio/).
@@ -126,6 +124,6 @@ Special thanks to [Scott Rome's](https://srome.github.io/) blog. The eigen portf
 ## License
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
-A product by [Tradytics](https://www.tradytics.com/)
+A product by [Tradytics](https://tradytics.com/)
 
 Copyright (c) 2020-present, Tradytics.com
